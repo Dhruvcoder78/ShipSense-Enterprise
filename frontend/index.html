@@ -1,0 +1,1784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ShipSense Enterprise – Predictive Logistics Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+  <style>
+    :root {
+      --bg-slate-900: #0f172a;
+      --bg-slate-800: #1e293b;
+      --bg-slate-700: #334155;
+      --bg-slate-600: #475569;
+      --bg-slate-500: #64748b;
+      --primary-blue: #3b82f6;
+      --primary-blue-dark: #1d4ed8;
+      --accent-green: #22c55e;
+      --accent-red: #ef4444;
+      --accent-amber: #f59e0b;
+      --text-main: #e5e7eb;
+      --text-muted: #9ca3af;
+      --border-subtle: rgba(148, 163, 184, 0.3);
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 6px;
+      --shadow-soft: 0 18px 45px rgba(15, 23, 42, 0.7);
+      --transition-fast: 0.18s ease-out;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+        "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #1f2937 0, #020617 52%);
+      color: var(--text-main);
+      min-height: 100vh;
+      padding: 24px;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 1320px;
+      background: linear-gradient(
+        135deg,
+        rgba(15, 23, 42, 0.98),
+        rgba(15, 23, 42, 0.98)
+      );
+      border-radius: 24px;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      padding: 18px 26px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: radial-gradient(circle at top left, #1f2937 0, #020617 55%);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: conic-gradient(
+        from 160deg,
+        #60a5fa,
+        #a855f7,
+        #22c55e,
+        #3b82f6
+      );
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #0b1120;
+      font-weight: 700;
+      font-size: 20px;
+      box-shadow: 0 8px 24px rgba(59, 130, 246, 0.45);
+    }
+
+    .brand-text h1 {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+
+    .brand-text span {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.15em;
+      margin-top: 2px;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .tag-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      background: rgba(15, 23, 42, 0.9);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tag-pill span.dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #22c55e;
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.22);
+    }
+
+    main {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      height: 100%;
+      min-height: 540px;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 16px 4px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(15, 23, 42, 0.98);
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+
+    .tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background var(--transition-fast),
+        color var(--transition-fast), transform var(--transition-fast);
+      position: relative;
+    }
+
+    .tab span.icon {
+      font-size: 15px;
+    }
+
+    .tab.active {
+      color: #e5e7eb;
+      background: radial-gradient(
+        circle at top left,
+        rgba(59, 130, 246, 0.22),
+        rgba(15, 23, 42, 0.9)
+      );
+      border: 1px solid rgba(59, 130, 246, 0.7);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 18px rgba(15, 23, 42, 0.9);
+    }
+
+    .tab:not(.active):hover {
+      background: rgba(30, 64, 175, 0.35);
+      color: #e5e7eb;
+    }
+
+    .tab-label {
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-size: 11px;
+    }
+
+    .tab-hint {
+      font-size: 10px;
+      text-transform: none;
+      opacity: 0.75;
+    }
+
+    /* Layout grid for content */
+    .content {
+      display: grid;
+      grid-template-columns: minmax(0, 1.8fr) minmax(0, 2.1fr);
+      gap: 18px;
+      padding: 18px 20px 22px;
+      background: radial-gradient(circle at top, #0b1120 0, #020617 55%);
+    }
+
+    .tab-content {
+      display: none;
+      grid-column: 1 / -1;
+      gap: 18px;
+      grid-template-columns: inherit;
+    }
+
+    .tab-content.active {
+      display: grid;
+    }
+
+    /* Cards */
+    .card {
+      border-radius: var(--radius-lg);
+      background: radial-gradient(circle at top left, #1f2937 0, #020617 75%);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      box-shadow: 0 14px 34px rgba(15, 23, 42, 0.85);
+      padding: 16px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .card-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .card-pill {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.55);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .card-pill span.dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: #38bdf8;
+    }
+
+    /* Forms */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 14px;
+      margin-top: 2px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+    }
+
+    label {
+      color: var(--text-muted);
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    select,
+    input[type="number"],
+    input[type="text"] {
+      background: rgba(15, 23, 42, 0.95);
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      padding: 7px 9px;
+      color: var(--text-main);
+      font-size: 13px;
+      outline: none;
+      transition: border-color var(--transition-fast),
+        box-shadow var(--transition-fast),
+        background var(--transition-fast);
+      width: 100%;
+    }
+
+    select:focus,
+    input[type="number"]:focus,
+    input[type="text"]:focus {
+      border-color: var(--primary-blue);
+      box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.5);
+      background: rgba(15, 23, 42, 0.98);
+    }
+
+    input[type="file"] {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .btn-primary {
+      margin-top: 6px;
+      align-self: flex-start;
+      background: linear-gradient(
+        135deg,
+        var(--primary-blue),
+        var(--primary-blue-dark)
+      );
+      border-radius: 999px;
+      border: none;
+      padding: 8px 18px;
+      color: #e5e7eb;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.6);
+      transition: transform var(--transition-fast),
+        box-shadow var(--transition-fast), background var(--transition-fast);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 32px rgba(37, 99, 235, 0.75);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.9);
+    }
+
+    .btn-secondary {
+      margin-top: 6px;
+      align-self: flex-start;
+      background: rgba(15, 23, 42, 0.9);
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      padding: 7px 16px;
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background var(--transition-fast),
+        border-color var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(30, 64, 175, 0.55);
+      border-color: rgba(59, 130, 246, 0.9);
+      transform: translateY(-0.5px);
+    }
+
+    .helper-text {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Risk output & badges */
+    .risk-output {
+      margin-top: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      width: fit-content;
+    }
+
+    .badge-high {
+      background: linear-gradient(
+        135deg,
+        rgba(248, 113, 113, 0.12),
+        rgba(127, 29, 29, 0.7)
+      );
+      color: #fecaca;
+      border-color: rgba(239, 68, 68, 0.7);
+      box-shadow: 0 10px 24px rgba(127, 29, 29, 0.9);
+    }
+
+    .badge-low {
+      background: linear-gradient(
+        135deg,
+        rgba(74, 222, 128, 0.12),
+        rgba(22, 101, 52, 0.7)
+      );
+      color: #bbf7d0;
+      border-color: rgba(34, 197, 94, 0.7);
+      box-shadow: 0 10px 24px rgba(22, 101, 52, 0.9);
+    }
+
+    .badge-medium {
+      background: linear-gradient(
+        135deg,
+        rgba(251, 191, 36, 0.12),
+        rgba(120, 53, 15, 0.7)
+      );
+      color: #fef3c7;
+      border-color: rgba(245, 158, 11, 0.7);
+      box-shadow: 0 10px 24px rgba(120, 53, 15, 0.9);
+    }
+
+    .system-note {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: radial-gradient(
+        circle at top left,
+        rgba(37, 99, 235, 0.16),
+        rgba(15, 23, 42, 0.95)
+      );
+      border: 1px solid rgba(59, 130, 246, 0.6);
+      font-size: 12px;
+      line-height: 1.45;
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }
+
+    .system-note-label {
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-size: 11px;
+      opacity: 0.8;
+      margin-right: 4px;
+    }
+
+    /* CSV / search result card */
+    .status-banner {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px dashed rgba(148, 163, 184, 0.5);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .status-banner strong {
+      color: #e5e7eb;
+    }
+
+    .result-card {
+      margin-top: 10px;
+      padding: 12px 13px;
+      border-radius: 14px;
+      background: radial-gradient(
+        circle at top left,
+        rgba(56, 189, 248, 0.18),
+        rgba(15, 23, 42, 0.98)
+      );
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      font-size: 13px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 16px;
+    }
+
+    .result-row {
+      display: flex;
+      gap: 6px;
+      align-items: baseline;
+    }
+
+    .result-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--text-muted);
+    }
+
+    .result-value {
+      font-size: 13px;
+    }
+
+    .result-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .result-badge-late {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.8);
+      color: #fecaca;
+    }
+
+    .result-badge-on-time {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.8);
+      color: #bbf7d0;
+    }
+
+    .empty-state {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px dashed rgba(148, 163, 184, 0.5);
+      background: rgba(15, 23, 42, 0.9);
+    }
+
+    /* Charts */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .chart-card {
+      border-radius: var(--radius-md);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 200px;
+    }
+
+    .chart-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: baseline;
+    }
+
+    canvas {
+      width: 100% !important;
+      height: 220px !important;
+    }
+
+    .chart-footnote {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    /* Right side contextual panels */
+    .context-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .context-list {
+      list-style: none;
+      display: grid;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .context-list li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .context-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.9);
+    }
+
+    .context-dot.blue {
+      background: rgba(59, 130, 246, 0.9);
+    }
+
+    .context-dot.green {
+      background: rgba(34, 197, 94, 0.9);
+    }
+
+    .context-dot.red {
+      background: rgba(239, 68, 68, 0.9);
+    }
+
+    .context-dot.purple {
+      background: #a855f7;
+    }
+
+    footer {
+      padding: 10px 18px 12px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(2, 6, 23, 0.96);
+    }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .content {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .tab-content {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .charts-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .header-meta {
+        align-self: stretch;
+        justify-content: space-between;
+      }
+    }
+
+    @media (max-width: 720px) {
+      body {
+        padding: 10px;
+      }
+
+      .app-shell {
+        border-radius: 18px;
+      }
+
+      .form-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .result-card {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      header {
+        padding-inline: 16px;
+      }
+
+      .tabs {
+        padding-inline: 10px;
+        overflow-x: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <div class="brand">
+        <div class="brand-mark">S</div>
+        <div class="brand-text">
+          <h1>ShipSense Enterprise</h1>
+          <span>Predictive Logistics Intelligence</span>
+        </div>
+      </div>
+      <div class="header-meta">
+        <div class="tag-pill">
+          <span class="dot"></span>
+          <span>Connected to Spark · Cassandra · Node</span>
+        </div>
+        <div class="tag-pill">
+          <span>Random Forest ETA Model</span>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <nav class="tabs">
+        <button class="tab active" data-tab="predictor">
+          <span class="icon">🔮</span>
+          <div>
+            <div class="tab-label">New Shipment Predictor</div>
+            <div class="tab-hint">Pre-shipment fortune teller</div>
+          </div>
+        </button>
+
+        <button class="tab" data-tab="db">
+          <span class="icon">💾</span>
+          <div>
+            <div class="tab-label">DB History Audit</div>
+            <div class="tab-hint">Query Server Database</div>
+          </div>
+        </button>
+
+        <button class="tab" data-tab="csv">
+          <span class="icon">📦</span>
+          <div>
+            <div class="tab-label">Local CSV Manifest</div>
+            <div class="tab-hint">Bulk upload &amp; query</div>
+          </div>
+        </button>
+
+        <button class="tab" data-tab="analytics">
+          <span class="icon">🌐</span>
+          <div>
+            <div class="tab-label">Global Analytics</div>
+            <div class="tab-hint">Risk &amp; performance metrics</div>
+          </div>
+        </button>
+      </nav>
+
+      <section class="content">
+        <section id="tab-predictor" class="tab-content active">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Pre‑Shipment Fortune Teller</div>
+                <div class="card-subtitle">
+                  Simulate delay risk before the order leaves the warehouse.
+                </div>
+              </div>
+              <div class="card-pill">
+                <span class="dot"></span>
+                <span>Heuristic overlay on ML model</span>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="regionSelect">Destination Region</label>
+                <select id="regionSelect" required>
+                  <option value="" disabled selected>Select Region...</option>
+                  <option value="Canada">Canada</option>
+                  <option value="Caribbean">Caribbean</option>
+                  <option value="Central Africa">Central Africa</option>
+                  <option value="Central America">Central America</option>
+                  <option value="Central Asia">Central Asia</option>
+                  <option value="East Africa">East Africa</option>
+                  <option value="East of USA">East of USA</option>
+                  <option value="Eastern Asia">Eastern Asia</option>
+                  <option value="Eastern Europe">Eastern Europe</option>
+                  <option value="North Africa">North Africa</option>
+                  <option value="Northern Europe">Northern Europe</option>
+                  <option value="Oceania">Oceania</option>
+                  <option value="South America">South America</option>
+                  <option value="South Asia">South Asia</option>
+                  <option value="South of USA">South of USA</option>
+                  <option value="Southeast Asia">Southeast Asia</option>
+                  <option value="Southern Africa">Southern Africa</option>
+                  <option value="Southern Europe">Southern Europe</option>
+                  <option value="US Center">US Center</option>
+                  <option value="West Africa">West Africa</option>
+                  <option value="West Asia">West Asia</option>
+                  <option value="West of USA">West of USA</option>
+                  <option value="Western Europe">Western Europe</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="shippingModeSelect">Shipping Mode</label>
+                <select id="shippingModeSelect" required>
+                  <option value="" disabled selected>Select mode…</option>
+                  <option value="Standard Class">Standard Class</option>
+                  <option value="Second Class">Second Class</option>
+                  <option value="First Class">First Class</option>
+                  <option value="Same Day">Same Day</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="productCategorySelect">Product Category</label>
+                <select id="productCategorySelect" required>
+                  <option value="" disabled selected>Select category…</option>
+                  <option value="Accessories">Accessories</option>
+                  <option value="As Seen on  TV!">As Seen on TV!</option>
+                  <option value="Baby ">Baby </option>
+                  <option value="Baseball & Softball">Baseball & Softball</option>
+                  <option value="Basketball">Basketball</option>
+                  <option value="Bike & Skate Shop">Bike & Skate Shop</option>
+                  <option value="Boating">Boating</option>
+                  <option value="Books ">Books </option>
+                  <option value="Boys' Apparel">Boys' Apparel</option>
+                  <option value="Boxing & MMA">Boxing & MMA</option>
+                  <option value="CDs ">CDs </option>
+                  <option value="Cameras ">Cameras </option>
+                  <option value="Camping & Hiking">Camping & Hiking</option>
+                  <option value="Cardio Equipment">Cardio Equipment</option>
+                  <option value="Children's Clothing">Children's Clothing</option>
+                  <option value="Cleats">Cleats</option>
+                  <option value="DVDs">DVDs</option>
+                  <option value="Electronics">Electronics</option>
+                  <option value="Fishing">Fishing</option>
+                  <option value="Fitness Accessories">Fitness Accessories</option>
+                  <option value="Garden">Garden</option>
+                  <option value="Girls' Apparel">Girls' Apparel</option>
+                  <option value=" Golf Balls"> Golf Balls</option>
+                  <option value="Golf Apparel">Golf Apparel</option>
+                  <option value="Golf Bags & Carts">Golf Bags & Carts</option>
+                  <option value="Golf Gloves">Golf Gloves</option>
+                  <option value="Golf Shoes">Golf Shoes</option>
+                  <option value="Health and Beauty">Health and Beauty</option>
+                  <option value="Hockey">Hockey</option>
+                  <option value="Hunting & Shooting">Hunting & Shooting</option>
+                  <option value="Indoor/Outdoor Games">Indoor/Outdoor Games</option>
+                  <option value="Lacrosse">Lacrosse</option>
+                  <option value="Men's Footwear">Men's Footwear</option>
+                  <option value="Men's Golf Clubs">Men's Golf Clubs</option>
+                  <option value="Music">Music</option>
+                  <option value="Pet Supplies">Pet Supplies</option>
+                  <option value="Shop By Sport">Shop By Sport</option>
+                  <option value="Soccer">Soccer</option>
+                  <option value="Sporting Goods">Sporting Goods</option>
+                  <option value="Strength Training">Strength Training</option>
+                  <option value="Team Shop">Team Shop</option>
+                  <option value="Tennis & Racquet">Tennis & Racquet</option>
+                  <option value="Toys">Toys</option>
+                  <option value="Track & Field">Track & Field</option>
+                  <option value="Trade-In">Trade-In</option>
+                  <option value="Video Games">Video Games</option>
+                  <option value="Water">Water</option>
+                  <option value="Water Sports">Water Sports</option>
+                  <option value="Women's Apparel">Women's Apparel</option>
+                  <option value="Women's Golf Clubs">Women's Golf Clubs</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="scheduledDaysInput">Promised / Scheduled Delivery Days</label>
+                <input
+                  id="scheduledDaysInput"
+                  type="number"
+                  min="1"
+                  step="1"
+                  placeholder="e.g., 3"
+                />
+                <div class="helper-text">
+                  Tighter schedules typically carry higher disruption risk.
+                </div>
+              </div>
+            </div>
+
+            <button id="predictBtn" class="btn-primary">
+              <span>Run Risk Simulation</span>
+              <span>→</span>
+            </button>
+
+            <div id="riskOutput" class="risk-output">
+              <div id="riskBadgeContainer"></div>
+              <div id="systemNoteContainer" class="system-note" style="display:none;">
+                <div class="system-note-label">System Note</div>
+                <div id="systemNoteText"></div>
+              </div>
+              <div class="helper-text">
+                This front-end overlay acts as an interactive cockpit on top of
+                your PySpark Random Forest predictions stored in Cassandra.
+              </div>
+            </div>
+          </div>
+
+          <aside class="context-panel">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Decision Hints</div>
+                  <div class="card-subtitle">
+                    How the risk engine weighs your inputs.
+                  </div>
+                </div>
+              </div>
+              <ul class="context-list">
+                <li>
+                  <span class="context-dot red"></span>
+                  <span>
+                    High‑stress lanes (e.g., Central America, Africa, parts of
+                    Asia Pacific) add extra risk weight.
+                  </span>
+                </li>
+                <li>
+                  <span class="context-dot red"></span>
+                  <span>
+                    Economy modes ("Standard", "Second Class") have higher base
+                    disruption probability than "First Class" and "Same Day".
+                  </span>
+                </li>
+                <li>
+                  <span class="context-dot amber"></span>
+                  <span>
+                    Aggressive SLAs (&lt;= 3 days) are flagged as tight
+                    schedules, especially for international shipments.
+                  </span>
+                </li>
+                <li>
+                  <span class="context-dot green"></span>
+                  <span>
+                    Premium categories (high value or fragile) trigger more
+                    conservative advice around shipping upgrades and buffers.
+                  </span>
+                </li>
+              </ul>
+            </div>
+          </aside>
+        </section>
+
+        <section id="tab-db" class="tab-content">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Database History Audit</div>
+                <div class="card-subtitle">Fetch Spark AI predictions directly from Cassandra.</div>
+              </div>
+              <div class="card-pill">
+                <span class="dot" style="background: #a855f7;"></span>
+                <span>Server-Side Lookup</span>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="dbOrderIdInput">Order ID (History)</label>
+                <input id="dbOrderIdInput" type="text" placeholder="e.g., 75939" />
+                <div class="helper-text">Pulls historical PySpark predictions stored in your backend.</div>
+              </div>
+            </div>
+
+            <button id="dbSearchBtn" class="btn-primary">
+              <span>Query Database</span>
+              <span>→</span>
+            </button>
+
+            <div id="dbResultContainer" style="margin-top: 18px;">
+              <div class="empty-state">
+                Enter an Order ID to retrieve its predicted delay risk from the database.
+              </div>
+            </div>
+          </div>
+
+          <aside class="context-panel">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Backend Architecture</div>
+                  <div class="card-subtitle">How this query works.</div>
+                </div>
+              </div>
+              <ul class="context-list">
+                <li>
+                  <span class="context-dot blue"></span>
+                  <span>The Node.js Express API receives the requested Order ID.</span>
+                </li>
+                <li>
+                  <span class="context-dot purple"></span>
+                  <span>It queries the local Cassandra keyspace <code>shipsense</code> in real-time.</span>
+                </li>
+                <li>
+                  <span class="context-dot green"></span>
+                  <span>It returns the pre-calculated PySpark Random Forest prediction score.</span>
+                </li>
+              </ul>
+            </div>
+          </aside>
+        </section>
+
+        <section id="tab-csv" class="tab-content">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Local CSV Manifest Tracker</div>
+                <div class="card-subtitle">
+                  Parse DataCoSupplyChainDataset‑style files entirely in‑browser.
+                </div>
+              </div>
+              <div class="card-pill">
+                <span class="dot"></span>
+                <span>Edge‑only · No upload</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="csvFileInput">Upload CSV Manifest</label>
+              <input id="csvFileInput" type="file" accept=".csv" />
+              <div class="helper-text">
+                Expected schema: columns from DataCoSupplyChainDataset, including
+                fields such as "Order Id", "Order Region", "Category Name",
+                "Shipping Mode", "Delivery Status", "Days for shipment (scheduled)",
+                "Days for shipping (real)", "Late_delivery_risk".
+              </div>
+            </div>
+
+            <div id="csvStatus" class="status-banner">
+              <span>Waiting for CSV upload…</span>
+            </div>
+
+            <hr style="border: none; border-top: 1px solid rgba(148, 163, 184, 0.3); margin: 12px 0;" />
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="orderIdInput">Lookup Order Id</label>
+                <input
+                  id="orderIdInput"
+                  type="text"
+                  placeholder="e.g., 77202"
+                />
+                <div class="helper-text">
+                  We query the in‑memory array, not the server, for millisecond responses.
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:10px; align-items:center; margin-top:4px;">
+              <button id="searchOrderBtn" class="btn-primary">
+                <span>Search Manifest</span>
+                <span>🔍</span>
+              </button>
+              <button id="clearSearchBtn" class="btn-secondary">
+                <span>Clear</span>
+              </button>
+            </div>
+
+            <div id="searchResultContainer">
+              <div class="empty-state">
+                Once a CSV is loaded, search for any "Order Id" to see its region,
+                category, shipping mode, status, and days performance summarized below.
+              </div>
+            </div>
+          </div>
+
+          <aside class="context-panel">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Data Privacy &amp; Edge Design</div>
+                  <div class="card-subtitle">
+                    Enterprise‑grade security posture by default.
+                  </div>
+                </div>
+              </div>
+              <ul class="context-list">
+                <li>
+                  <span class="context-dot green"></span>
+                  <span>
+                    PapaParse runs entirely within the browser; raw rows do not
+                    traverse the network layer.
+                  </span>
+                </li>
+                <li>
+                  <span class="context-dot green"></span>
+                  <span>
+                    Perfect for sensitive manifests, customer PII, and
+                    high‑value lanes where uploads are prohibited.
+                  </span>
+                </li>
+                <li>
+                  <span class="context-dot blue"></span>
+                  <span>
+                    For cross‑fleet analytics, connect this SPA to your Node API,
+                    which aggregates anonymized Cassandra snapshots.
+                  </span>
+                </li>
+              </ul>
+            </div>
+          </aside>
+        </section>
+
+        <section id="tab-analytics" class="tab-content">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Global Analytics Overview</div>
+                <div class="card-subtitle">
+                  Macro‑level risk and service performance across regions and modes.
+                </div>
+              </div>
+              <div class="card-pill">
+                <span class="dot"></span>
+                <span>Chart.js · Server API</span>
+              </div>
+            </div>
+
+            <div class="helper-text">
+              Charts auto‑refresh based on data streamed from the Node.js API Speed Layer.
+            </div>
+
+            <div class="charts-grid" style="margin-top:10px;">
+              <div class="chart-card">
+                <div class="chart-title">
+                  <span>Delay Risk Probability by Region</span>
+                  <span style="font-size:10px; color:var(--text-muted);">
+                    Based on late delivery ratios
+                  </span>
+                </div>
+                <canvas id="regionDelayChart"></canvas>
+                <div class="chart-footnote">
+                  Darker bars indicate lanes where late deliveries are more prevalent.
+                </div>
+              </div>
+
+              <div class="chart-card">
+                <div class="chart-title">
+                  <span>Order Volume by Shipping Mode</span>
+                  <span style="font-size:10px; color:var(--text-muted);">
+                    Standard vs. premium portfolios
+                  </span>
+                </div>
+                <canvas id="shippingModeChart"></canvas>
+                <div class="chart-footnote">
+                  Helps right‑size capacity commitments across service tiers.
+                </div>
+              </div>
+
+              <div class="chart-card" style="grid-column: 1 / -1;">
+                <div class="chart-title">
+                  <span>Scheduled vs. Actual Days Trend</span>
+                  <span style="font-size:10px; color:var(--text-muted);">
+                    Multi‑bin SLA performance
+                  </span>
+                </div>
+                <canvas id="scheduleVsActualChart"></canvas>
+                <div class="chart-footnote">
+                  Points above the line suggest systemic underestimation of transit times.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="context-panel">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Model &amp; API Integration</div>
+                  <div class="card-subtitle">
+                    How this SPA interfaces with your backend stack.
+                  </div>
+                </div>
+              </div>
+              <ul class="context-list">
+                <li>
+                  <span class="context-dot blue"></span>
+                  <span>
+                    Node.js / Express on <code>localhost:3000</code> handles the Speed Layer endpoint <code>/api/analytics/from-csv</code>.
+                  </span>
+                </li>
+                <li>
+                  <span class="context-dot blue"></span>
+                  <span>
+                    The API reads the aggregated, materialized views to feed the frontend charts instantly.
+                  </span>
+                </li>
+                <li>
+                  <span class="context-dot green"></span>
+                  <span>
+                    Heavy ML operations (Random Forest) remain strictly within the Spark + HDFS Batch Layer.
+                  </span>
+                </li>
+              </ul>
+            </div>
+          </aside>
+        </section>
+      </section>
+    </main>
+
+    <footer>
+      <span>ShipSense Enterprise · SPA Dashboard</span>
+      <span>Edge‑first design · AI‑assisted planning · Built with Chart.js &amp; PapaParse</span>
+    </footer>
+  </div>
+
+  <script>
+    // Global state
+    let manifestRows = [];
+    let regionDelayChart = null;
+    let shippingModeChart = null;
+    let scheduleVsActualChart = null;
+
+    // --- Tab navigation ---
+    const tabButtons = document.querySelectorAll(".tab");
+    const tabContents = {
+      predictor: document.getElementById("tab-predictor"),
+      db: document.getElementById("tab-db"),
+      csv: document.getElementById("tab-csv"),
+      analytics: document.getElementById("tab-analytics"),
+    };
+
+    tabButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-tab");
+        tabButtons.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+
+        Object.entries(tabContents).forEach(([key, section]) => {
+          section.classList.toggle("active", key === target);
+        });
+      });
+    });
+
+    // --- Functionality 1: Live AI Predictor (Heuristic overlay) ---
+
+    function computeRiskScore({
+      region,
+      shippingMode,
+      productCategory,
+      scheduledDays,
+    }) {
+      const regionWeights = {
+        "Central America": 4,
+        "Western Europe": 2,
+        "Eastern Europe": 3,
+        "Southeast Asia": 4,
+        "South Asia": 4,
+        "West Africa": 4,
+        "Central Africa": 4,
+        "West Asia": 3,
+        "US Center": 2,
+        "East of USA": 2,
+        "South America": 3,
+      };
+
+      const shippingWeights = {
+        "Standard Class": 4,
+        "Second Class": 3,
+        "First Class": 2,
+        "Same Day": 3, 
+      };
+
+      const categoryWeights = {
+        "Electronics": 4,
+        "Cameras ": 4,
+        "Women's Apparel": 2,
+        "Men's Footwear": 2,
+        "Sporting Goods": 2,
+        "Cardio Equipment": 3,
+        "Children's Clothing": 2,
+      };
+
+      let score = 0;
+
+      if (region && regionWeights[region] != null) { score += regionWeights[region]; } else { score += 2; }
+      if (shippingMode && shippingWeights[shippingMode] != null) { score += shippingWeights[shippingMode]; } else { score += 2; }
+      if (productCategory && categoryWeights[productCategory] != null) { score += categoryWeights[productCategory]; } else { score += 2; }
+
+      const days = Number(scheduledDays);
+      if (!isNaN(days) && days > 0) {
+        if (days <= 2) { score += 4; } 
+        else if (days <= 3) { score += 3; } 
+        else if (days <= 5) { score += 2; } 
+        else if (days <= 7) { score += 1; } 
+        else if (days >= 15) { score -= 1; }
+      }
+
+      if (
+        (region === "Central America" || String(region).includes("Africa") || String(region).includes("Asia")) &&
+        (shippingMode === "Standard Class" || shippingMode === "Second Class") &&
+        days <= 5
+      ) {
+        score += 3;
+      }
+
+      if (score < 0) score = 0;
+      if (score > 20) score = 20;
+
+      return score;
+    }
+
+    function deriveSystemNote(score, context) {
+      const { region, shippingMode, productCategory, scheduledDays } = context;
+      const notes = [];
+      const days = Number(scheduledDays) || null;
+      const strRegion = String(region || "");
+
+      if (score >= 14) {
+        if (shippingMode === "Standard Class" || shippingMode === "Second Class") { notes.push("Consider upgrading to First Class or Same Day to absorb linehaul variability."); }
+        if (strRegion === "Central America" || strRegion.includes("Africa") || strRegion.includes("Asia")) { notes.push("Add at least 2–3 buffer days for customs, congestion, and first‑mile handoffs."); }
+        if (productCategory === "Electronics" || productCategory === "Cameras " || productCategory === "Baby ") { notes.push("For this category, align with premium carriers and ensure proactive exception monitoring."); }
+        if (days && days <= 3) { notes.push("Promised delivery window is extremely tight; set expectations with customers and sales ahead of time."); }
+        if (!notes.length) { notes.push("Scenario is fragile. Re‑evaluate promised ETA and align carrier selection with current network conditions."); }
+        return notes.join(" ");
+      }
+
+      if (score >= 10) {
+        if (shippingMode === "Standard Class" || shippingMode === "Second Class") { notes.push("Maintain Standard service, but flag this lane for early‑warning alerts from your TMS."); }
+        if (days && days <= 5) { notes.push("Keep customer‑facing ETA, but consider adding 1–2 days of internal planning buffer."); }
+        if (!notes.length) { notes.push("Risk is manageable. Keep the current plan, but monitor carrier performance for this lane."); }
+        return notes.join(" ");
+      }
+
+      if (shippingMode === "First Class" || shippingMode === "Same Day") { notes.push("Your SLA is well covered by the selected premium mode and region profile."); }
+      if (days && days >= 6) { notes.push("You may be able to tighten the SLA slightly without materially increasing risk."); }
+      if (!notes.length) { notes.push("Scenario looks robust. Maintain the current configuration and revisit only if demand surges."); }
+      return notes.join(" ");
+    }
+
+    function renderRiskResult(score, context) {
+      const badgeContainer = document.getElementById("riskBadgeContainer");
+      const systemNoteContainer = document.getElementById("systemNoteContainer");
+      const systemNoteText = document.getElementById("systemNoteText");
+
+      badgeContainer.innerHTML = "";
+
+      let badgeClass = "badge-low";
+      let label = "✅ LOW DELAY RISK";
+      if (score >= 14) {
+        badgeClass = "badge-high";
+        label = "⚠️ HIGH DELAY RISK";
+      } else if (score >= 10) {
+        badgeClass = "badge-medium";
+        label = "⚠️ MODERATE DELAY RISK";
+      }
+
+      const badge = document.createElement("div");
+      badge.className = `badge ${badgeClass}`;
+      badge.textContent = label + " · Score " + score.toFixed(1) + "/20";
+      badgeContainer.appendChild(badge);
+
+      const note = deriveSystemNote(score, context);
+      systemNoteText.textContent = note;
+      systemNoteContainer.style.display = "flex";
+    }
+
+    document.getElementById("predictBtn").addEventListener("click", () => {
+      const region = document.getElementById("regionSelect").value || null;
+      const shippingMode = document.getElementById("shippingModeSelect").value || null;
+      const productCategory = document.getElementById("productCategorySelect").value || null;
+      const scheduledDays = document.getElementById("scheduledDaysInput").value || null;
+
+      if (!region || !shippingMode || !productCategory || !scheduledDays) {
+        alert("Please select a region, shipping mode, product category, and scheduled days.");
+        return;
+      }
+
+      const score = computeRiskScore({ region, shippingMode, productCategory, scheduledDays });
+      renderRiskResult(score, { region, shippingMode, productCategory, scheduledDays });
+    });
+
+    // --- Functionality 2: DB History Audit (Cassandra) ---
+    document.getElementById("dbSearchBtn").addEventListener("click", async () => {
+      const orderId = document.getElementById("dbOrderIdInput").value.trim();
+      const container = document.getElementById("dbResultContainer");
+
+      if (!orderId) {
+        alert("Please enter an Order ID.");
+        return;
+      }
+
+      container.innerHTML = '<div class="status-banner"><span>Fetching from Cassandra...</span></div>';
+
+      try {
+        const res = await fetch(`http://localhost:3000/prediction/${orderId}`);
+        if (!res.ok) throw new Error("Order not found or server error");
+
+        const data = await res.json();
+        const isLate = data.prediction > 0.5;
+
+        container.innerHTML = `
+          <div class="result-card" style="margin-top: 0;">
+            <div class="result-row"><div class="result-label">Order Id</div><div class="result-value"><strong>${data.order_id}</strong></div></div>
+            <div class="result-row"><div class="result-label">Region</div><div class="result-value">${data.order_region}</div></div>
+            <div class="result-row"><div class="result-label">Category</div><div class="result-value">${data.category}</div></div>
+            <div class="result-row"><div class="result-label">Shipping Mode</div><div class="result-value">${data.shipping_mode}</div></div>
+            <div class="result-row"><div class="result-label">Delivery Status</div>
+              <div class="result-value">
+                <span class="result-badge ${isLate ? 'result-badge-late' : 'result-badge-on-time'}">
+                  ${isLate ? "Predicted Late" : "Predicted On-Time"}
+                </span>
+              </div>
+            </div>
+            <div class="result-row"><div class="result-label">Scheduled Days</div><div class="result-value">${data.scheduled_shipping_days}</div></div>
+            <div class="result-row"><div class="result-label">Actual Days</div><div class="result-value">${data.actual_shipping_days || "N/A"}</div></div>
+          </div>
+        `;
+      } catch (error) {
+        container.innerHTML = `<div class="empty-state" style="color: #fca5a5; border-color: rgba(239, 68, 68, 0.4);">❌ Could not find order. Ensure Node.js server is running and ID exists in Cassandra.</div>`;
+      }
+    });
+
+    // --- Functionality 3: Local CSV Manifest Tracker ---
+
+    const csvFileInput = document.getElementById("csvFileInput");
+    const csvStatus = document.getElementById("csvStatus");
+    const searchResultContainer = document.getElementById("searchResultContainer");
+
+    csvFileInput.addEventListener("change", () => {
+      const file = csvFileInput.files[0];
+      if (!file) return;
+
+      csvStatus.innerHTML = '<span>Parsing CSV in browser…</span><span style="font-size:11px; color:var(--text-muted);">This may take a moment for large files.</span>';
+
+      Papa.parse(file, {
+        header: true,
+        dynamicTyping: true,
+        skipEmptyLines: true,
+        complete: function (results) {
+          manifestRows = results.data.filter((row) => row && row["Order Id"]);
+          csvStatus.innerHTML = '<span>Loaded <strong>' + manifestRows.length.toLocaleString() + "</strong> rows from manifest.</span>";
+          csvStatus.style.borderStyle = "solid";
+          buildChartsFromData(manifestRows);
+        },
+        error: function (err) {
+          manifestRows = [];
+          csvStatus.innerHTML = "<span style='color:#fecaca;'>Failed to parse CSV: " + err.message + "</span>";
+          csvStatus.style.borderStyle = "dashed";
+        },
+      });
+    });
+
+    function renderOrderResult(order) {
+      if (!order) {
+        searchResultContainer.innerHTML = '<div class="empty-state">No matching order found for that "Order Id" in the currently loaded manifest.</div>';
+        return;
+      }
+
+      const region = order["Order Region"] || order["Region"] || "N/A";
+      const category = order["Category Name"] || order["Product Category"] || order["Category"] || "N/A";
+      const shippingMode = order["Shipping Mode"] || "N/A";
+      const deliveryStatus = order["Delivery Status"] || "N/A";
+      const scheduledDays = order["Days for shipment (scheduled)"] || order["Scheduled Days"] || order["days_scheduled"] || "N/A";
+      const actualDays = order["Days for shipping (real)"] || order["Actual Days"] || order["days_actual"] || "N/A";
+      const lateRisk = order["Late_delivery_risk"] != null ? Number(order["Late_delivery_risk"]) : null;
+
+      const isLate = String(deliveryStatus).toLowerCase().includes("late") || (lateRisk != null && lateRisk >= 1);
+
+      const html = `
+        <div class="result-card">
+          <div class="result-row"><div class="result-label">Order Id</div><div class="result-value"><strong>${order["Order Id"]}</strong></div></div>
+          <div class="result-row"><div class="result-label">Region</div><div class="result-value">${region}</div></div>
+          <div class="result-row"><div class="result-label">Category</div><div class="result-value">${category}</div></div>
+          <div class="result-row"><div class="result-label">Shipping Mode</div><div class="result-value">${shippingMode}</div></div>
+          <div class="result-row"><div class="result-label">Delivery Status</div>
+            <div class="result-value">
+              <span class="result-badge ${isLate ? "result-badge-late" : "result-badge-on-time"}">${isLate ? "Late / At‑Risk" : "On‑Time / Healthy"}</span>
+              ${typeof deliveryStatus === "string" && deliveryStatus !== "N/A" ? `<span style="margin-left:6px; font-size:12px;">(${deliveryStatus})</span>` : ""}
+            </div>
+          </div>
+          <div class="result-row"><div class="result-label">Scheduled Days</div><div class="result-value">${scheduledDays}</div></div>
+          <div class="result-row"><div class="result-label">Actual Days</div><div class="result-value">${actualDays}</div></div>
+        </div>
+      `;
+      searchResultContainer.innerHTML = html;
+    }
+
+    document.getElementById("searchOrderBtn").addEventListener("click", () => {
+      const orderIdRaw = document.getElementById("orderIdInput").value.trim();
+      if (!orderIdRaw) { alert('Enter an "Order Id" to search.'); return; }
+      if (!manifestRows.length) { alert("Please upload a CSV manifest first."); return; }
+
+      const maybeNumber = Number(orderIdRaw);
+      const order = manifestRows.find((row) => {
+        const id = row["Order Id"];
+        return (String(id) === orderIdRaw || (maybeNumber && Number(id) === maybeNumber));
+      });
+      renderOrderResult(order);
+    });
+
+    document.getElementById("clearSearchBtn").addEventListener("click", () => {
+      document.getElementById("orderIdInput").value = "";
+      searchResultContainer.innerHTML = '<div class="empty-state">Search cleared. Enter a new "Order Id" to query the loaded manifest.</div>';
+    });
+
+    // --- Functionality 4: Visual Analytics Dashboard (Chart.js) ---
+
+    function destroyExistingCharts() {
+      if (regionDelayChart) { regionDelayChart.destroy(); regionDelayChart = null; }
+      if (shippingModeChart) { shippingModeChart.destroy(); shippingModeChart = null; }
+      if (scheduleVsActualChart) { scheduleVsActualChart.destroy(); scheduleVsActualChart = null; }
+    }
+
+    function buildChartsFromMock() {
+      destroyExistingCharts();
+
+      const regionCtx = document.getElementById("regionDelayChart").getContext("2d");
+      const shippingCtx = document.getElementById("shippingModeChart").getContext("2d");
+      const scheduleCtx = document.getElementById("scheduleVsActualChart").getContext("2d");
+
+      const regions = ["Central America", "Western Europe", "Asia Pacific", "North America", "Africa"];
+      const regionRisk = [0.32, 0.18, 0.28, 0.14, 0.35]; 
+
+      regionDelayChart = new Chart(regionCtx, {
+        type: "bar",
+        data: {
+          labels: regions,
+          datasets: [{
+              label: "Late Delivery Probability",
+              data: regionRisk.map((x) => x * 100),
+              backgroundColor: ["#f97373", "#60a5fa", "#fb923c", "#a3e635", "#facc15"],
+              borderColor: "#0f172a", borderWidth: 1,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ctx.parsed.y.toFixed(1) + "% late deliveries estimated" } } },
+          scales: {
+            x: { ticks: { color: "#9ca3af", font: { size: 11 } }, grid: { display: false } },
+            y: { beginAtZero: true, max: 60, ticks: { color: "#9ca3af", font: { size: 11 }, callback: (val) => val + "%" }, grid: { color: "rgba(148, 163, 184, 0.25)" } },
+          },
+        },
+      });
+
+      const modes = ["Standard Class", "Second Class", "First Class", "Same Day"];
+      const modeVolumes = [5400, 2100, 1600, 450];
+
+      shippingModeChart = new Chart(shippingCtx, {
+        type: "doughnut",
+        data: {
+          labels: modes,
+          datasets: [{ data: modeVolumes, backgroundColor: ["#3b82f6", "#22c55e", "#a855f7", "#f97316"], borderWidth: 0 }],
+        },
+        options: { responsive: true, plugins: { legend: { labels: { color: "#e5e7eb", font: { size: 11 } } }, tooltip: { callbacks: { label: (ctx) => ctx.label + ": " + ctx.parsed.toLocaleString() + " orders" } } }, cutout: "62%" },
+      });
+
+      const scheduledBuckets = ["0–3", "4–6", "7–9", "10–14", "15+"];
+      const avgActual = [4.1, 5.8, 8.9, 12.6, 16.2];
+      const target = [3, 5, 8, 12, 16];
+
+      scheduleVsActualChart = new Chart(scheduleCtx, {
+        type: "line",
+        data: {
+          labels: scheduledBuckets,
+          datasets: [
+            { label: "Avg Actual Days", data: avgActual, borderColor: "#3b82f6", backgroundColor: "rgba(59, 130, 246, 0.2)", tension: 0.25, fill: true, pointRadius: 4 },
+            { label: "Planned Days (Target)", data: target, borderColor: "#f97316", borderDash: [5, 4], pointRadius: 3 },
+          ],
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { labels: { color: "#e5e7eb", font: { size: 11 } } },
+            tooltip: { callbacks: { label: (ctx) => ctx.dataset.label + ": " + ctx.parsed.y + " days" } },
+          },
+          scales: {
+            x: { ticks: { color: "#9ca3af", font: { size: 11 } }, grid: { color: "rgba(148, 163, 184, 0.2)" } },
+            y: { beginAtZero: true, ticks: { color: "#9ca3af", font: { size: 11 } }, grid: { color: "rgba(148, 163, 184, 0.2)" } },
+          },
+        },
+      });
+    }
+
+    function buildChartsFromData(rows) {
+      if (!rows || !rows.length) { buildChartsFromMock(); return; }
+      destroyExistingCharts();
+
+      const regionCtx = document.getElementById("regionDelayChart").getContext("2d");
+      const shippingCtx = document.getElementById("shippingModeChart").getContext("2d");
+      const scheduleCtx = document.getElementById("scheduleVsActualChart").getContext("2d");
+
+      const regionTotals = {};
+      const regionLate = {};
+      rows.forEach((row) => {
+        const region = row["Order Region"] || row["Region"] || "Unknown";
+        const deliveryStatus = String(row["Delivery Status"] || "").toLowerCase();
+        const lateRisk = row["Late_delivery_risk"] != null ? Number(row["Late_delivery_risk"]) : null;
+        if (!regionTotals[region]) { regionTotals[region] = 0; regionLate[region] = 0; }
+        regionTotals[region]++;
+        if (deliveryStatus.includes("late") || (lateRisk != null && lateRisk >= 1)) { regionLate[region]++; }
+      });
+
+      const regionLabels = Object.keys(regionTotals);
+      const regionRiskPercent = regionLabels.map((r) => {
+        const total = regionTotals[r] || 1;
+        const late = regionLate[r] || 0;
+        return (late / total) * 100;
+      });
+
+      regionDelayChart = new Chart(regionCtx, {
+        type: "bar",
+        data: {
+          labels: regionLabels,
+          datasets: [{
+              label: "Late Delivery Probability",
+              data: regionRiskPercent,
+              backgroundColor: regionLabels.map((_, i) => ["#3b82f6", "#f97316", "#22c55e", "#a855f7", "#facc15"][i % 5]),
+              borderWidth: 0,
+            }],
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ctx.parsed.y.toFixed(1) + "% late deliveries observed" } } },
+          scales: {
+            x: { ticks: { color: "#9ca3af", font: { size: 11 } }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { color: "#9ca3af", font: { size: 11 }, callback: (val) => val + "%" }, grid: { color: "rgba(148, 163, 184, 0.25)" } },
+          },
+        },
+      });
+
+      const modeCounts = {};
+      rows.forEach((row) => {
+        const mode = row["Shipping Mode"] || "Unknown";
+        modeCounts[mode] = (modeCounts[mode] || 0) + 1;
+      });
+
+      const modeLabels = Object.keys(modeCounts);
+      const modeValues = modeLabels.map((m) => modeCounts[m]);
+
+      shippingModeChart = new Chart(shippingCtx, {
+        type: "doughnut",
+        data: { labels: modeLabels, datasets: [{ data: modeValues, backgroundColor: modeLabels.map((_, i) => ["#3b82f6", "#22c55e", "#a855f7", "#f97316", "#facc15"][i % 5]), borderWidth: 0 }] },
+        options: { responsive: true, plugins: { legend: { labels: { color: "#e5e7eb", font: { size: 11 } } }, tooltip: { callbacks: { label: (ctx) => ctx.label + ": " + ctx.parsed.toLocaleString() + " orders" } } }, cutout: "62%" },
+      });
+
+      const buckets = [
+        { label: "0–3", min: 0, max: 3 },
+        { label: "4–6", min: 4, max: 6 },
+        { label: "7–9", min: 7, max: 9 },
+        { label: "10–14", min: 10, max: 14 },
+        { label: "15+", min: 15, max: Infinity },
+      ];
+      const bucketSumsActual = new Array(buckets.length).fill(0);
+      const bucketCounts = new Array(buckets.length).fill(0);
+      const bucketTarget = new Array(buckets.length).fill(0);
+
+      rows.forEach((row) => {
+        const scheduled = Number(row["Days for shipment (scheduled)"]) || Number(row["Scheduled Days"]) || Number(row["days_scheduled"]);
+        const actual = Number(row["Days for shipping (real)"]) || Number(row["Actual Days"]) || Number(row["days_actual"]);
+        if (!scheduled || !actual) return;
+        const idx = buckets.findIndex((b) => scheduled >= b.min && scheduled <= b.max);
+        if (idx === -1) return;
+        bucketSumsActual[idx] += actual;
+        bucketCounts[idx]++;
+        bucketTarget[idx] += scheduled;
+      });
+
+      const avgActual = bucketSumsActual.map((sum, i) => bucketCounts[i] ? sum / bucketCounts[i] : null);
+      const avgTarget = bucketTarget.map((sum, i) => bucketCounts[i] ? sum / bucketCounts[i] : null);
+      const labels = buckets.map((b) => b.label);
+
+      scheduleVsActualChart = new Chart(scheduleCtx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            { label: "Avg Actual Days", data: avgActual, borderColor: "#3b82f6", backgroundColor: "rgba(59, 130, 246, 0.25)", tension: 0.25, fill: true, pointRadius: 4 },
+            { label: "Avg Scheduled Days", data: avgTarget, borderColor: "#f97316", borderDash: [5, 4], tension: 0.25, pointRadius: 3 },
+          ],
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { labels: { color: "#e5e7eb", font: { size: 11 } } }, tooltip: { callbacks: { label: (ctx) => ctx.dataset.label + ": " + ctx.parsed.y.toFixed(1) + " days" } } },
+          scales: {
+            x: { ticks: { color: "#9ca3af", font: { size: 11 } }, grid: { color: "rgba(148, 163, 184, 0.2)" } },
+            y: { beginAtZero: true, ticks: { color: "#9ca3af", font: { size: 11 } }, grid: { color: "rgba(148, 163, 184, 0.2)" } },
+          },
+        },
+      });
+    }
+
+    async function buildChartsFromApi() {
+      try {
+        const response = await fetch('http://localhost:3000/api/analytics/from-csv');
+        if (!response.ok) throw new Error('Non-OK response from analytics API');
+        const data = await response.json();
+
+        destroyExistingCharts();
+        const regionCtx = document.getElementById("regionDelayChart").getContext("2d");
+        const shippingCtx = document.getElementById("shippingModeChart").getContext("2d");
+        const scheduleCtx = document.getElementById("scheduleVsActualChart").getContext("2d");
+
+        const regionLabels = data.regionDelay?.labels || [];
+        const regionValues = (data.regionDelay?.values || []).map((v) => v * 100);
+
+        regionDelayChart = new Chart(regionCtx, {
+          type: "bar",
+          data: {
+            labels: regionLabels,
+            datasets: [{
+                label: "Late Delivery Probability",
+                data: regionValues,
+                backgroundColor: regionLabels.map((_, i) => ["#3b82f6", "#f97316", "#22c55e", "#a855f7", "#facc15"][i % 5]),
+                borderWidth: 0,
+            }],
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ctx.parsed.y.toFixed(1) + "% late deliveries observed" } } },
+            scales: {
+              x: { ticks: { color: "#9ca3af", font: { size: 11 } }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { color: "#9ca3af", font: { size: 11 }, callback: (val) => val + "%" }, grid: { color: "rgba(148, 163, 184, 0.25)" } },
+            },
+          },
+        });
+
+        const modeLabels = data.shippingMode?.labels || [];
+        const modeValues = data.shippingMode?.values || [];
+
+        shippingModeChart = new Chart(shippingCtx, {
+          type: "doughnut",
+          data: {
+            labels: modeLabels,
+            datasets: [{ data: modeValues, backgroundColor: modeLabels.map((_, i) => ["#3b82f6", "#22c55e", "#a855f7", "#f97316", "#facc15"][i % 5]), borderWidth: 0 }],
+          },
+          options: { responsive: true, plugins: { legend: { labels: { color: "#e5e7eb", font: { size: 11 } } }, tooltip: { callbacks: { label: (ctx) => ctx.label + ": " + ctx.parsed.toLocaleString() + " orders" } } }, cutout: "62%" },
+        });
+
+        const scheduleLabels = data.scheduleVsActual?.labels || [];
+        const avgActual = data.scheduleVsActual?.avgActual || [];
+        const avgScheduled = data.scheduleVsActual?.avgScheduled || [];
+
+        scheduleVsActualChart = new Chart(scheduleCtx, {
+          type: "line",
+          data: {
+            labels: scheduleLabels,
+            datasets: [
+              { label: "Avg Actual Days", data: avgActual, borderColor: "#3b82f6", backgroundColor: "rgba(59, 130, 246, 0.25)", tension: 0.25, fill: true, pointRadius: 4 },
+              { label: "Avg Scheduled Days", data: avgScheduled, borderColor: "#f97316", borderDash: [5, 4], tension: 0.25, pointRadius: 3 },
+            ],
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { labels: { color: "#e5e7eb", font: { size: 11 } } }, tooltip: { callbacks: { label: (ctx) => ctx.dataset.label + ": " + ctx.parsed.y.toFixed(1) + " days" } } },
+            scales: {
+              x: { ticks: { color: "#9ca3af", font: { size: 11 } }, grid: { color: "rgba(148, 163, 184, 0.2)" } },
+              y: { beginAtZero: true, ticks: { color: "#9ca3af", font: { size: 11 } }, grid: { color: "rgba(148, 163, 184, 0.2)" } },
+            },
+          },
+        });
+      } catch (err) {
+        console.error('Failed to build charts from backend CSV analytics, falling back to mock.', err);
+        buildChartsFromMock();
+      }
+    }
+
+    buildChartsFromApi();
+  </script>
+</body>
+</html>

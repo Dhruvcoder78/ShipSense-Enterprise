@@ -1,0 +1,12 @@
+# Big Data files
+DataCoSupplyChainDataset.csv
+*.csv
+
+# Node modules
+node_modules/
+
+# Mac specific hidden files
+.DS_Store
+
+# Cassandra / Spark temporary files (if any are stored locally)
+*.log
